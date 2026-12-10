@@ -7,8 +7,8 @@
 # ⛔ Bump deliberately: the golden in examples/stt_gate/ is captured against this commit, so
 # moving it means recapturing that golden too.
 source: https://github.com/The-OpenROAD-Project/OpenROAD
-commit: 4155ac31014923e0fa721b691d222511adc7d8c3
+commit: 8ba9977455f9f7e5fdbc1f905cebc49beb5e5fee
 subtree:                          # only this is sparse-checked-out
-  - src/stt/src/flt/etc
+  - openroad/stt/src/flt/etc
 license:
   spdx: BSD-3-Clause

@@ -18,6 +18,17 @@ fn pinned_sha() -> String {
         .expect("flute-tables.yaml has no `commit:`")
 }
 
+/// The tables' directory in the reference tree at that commit: the first `subtree:` entry. It moved
+/// with upstream's `src/` to `openroad/` rename, so it is read with the commit, never written here.
+fn pinned_subtree() -> String {
+    let pin = std::fs::read_to_string("flute-tables.yaml").expect("read flute-tables.yaml");
+    pin.lines()
+        .skip_while(|l| !l.trim_start().starts_with("subtree:"))
+        .skip(1)
+        .find_map(|l| l.trim().strip_prefix("- ").map(|v| v.split('#').next().unwrap_or("").trim().to_string()))
+        .expect("flute-tables.yaml has no `subtree:` entry")
+}
+
 /// The SHA a checkout is actually at, or None when it is not a git tree.
 fn tree_sha(dir: &Path) -> Option<String> {
     let out = std::process::Command::new("git")
@@ -29,7 +40,7 @@ fn tree_sha(dir: &Path) -> Option<String> {
         .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
-fn fetch(dest: &Path, sha: &str) {
+fn fetch(dest: &Path, sha: &str, subtree: &str) {
     let src = "https://github.com/The-OpenROAD-Project/OpenROAD.git";
     println!("cargo:warning=vyges-stt: fetching the FLUTE tables @ {sha}");
     let run = |args: &[&str], cwd: Option<&Path>| {
@@ -48,7 +59,7 @@ fn fetch(dest: &Path, sha: &str) {
     // ⚠️ A clone taken at an earlier pin holds no objects for a newer commit, so `checkout` alone
     // fails on a re-pin. Fetch the exact SHA first; on a fresh clone this is a no-op.
     run(&["fetch", "--quiet", "--filter=blob:none", "origin", sha], Some(dest));
-    run(&["sparse-checkout", "set", "--cone", "src/stt/src/flt/etc"], Some(dest));
+    run(&["sparse-checkout", "set", "--cone", subtree], Some(dest));
     run(&["checkout", "--quiet", sha], Some(dest));
 }
 
@@ -84,7 +95,8 @@ fn main() {
     let sha = pinned_sha();
     let out = PathBuf::from(std::env::var("OUT_DIR").unwrap());
     let dest = out.join("OpenROAD");
-    let etc = dest.join("src/stt/src/flt/etc");
+    let subtree = pinned_subtree();
+    let etc = dest.join(&subtree);
 
     // ⛔ **EXISTENCE IS NOT FRESHNESS.** Fetching only when the files are ABSENT leaves a tree
     // from the previous commit in place, and the build then reads tables that do not match what
@@ -95,7 +107,7 @@ fn main() {
         println!("cargo:warning=vyges-stt: the cached table tree is not at {sha}; re-fetching");
     }
     if !etc.join("POWV9.dat").exists() || stale {
-        fetch(&dest, &sha);
+        fetch(&dest, &sha, &subtree);
     }
 
     for f in ["POWV9.dat", "POST9.dat"] {
